@@ -1,4 +1,5 @@
 import asyncio
+import os
 import time
 from typing import Optional
 
@@ -24,7 +25,7 @@ async def cached_get(path: str, params: dict, ttl: int):
             return hit[1]
 
         try:
-            async with httpx.AsyncClient(timeout=10) as client:
+            async with httpx.AsyncClient(timeout=10, headers=_headers()) as client:
                 resp = await client.get(f"{COINGECKO}{path}", params=params)
         except httpx.HTTPError:
             resp = None
@@ -66,3 +67,8 @@ async def get_top_50():
     params = {"vs_currency": "usd", "order": "market_cap_desc", "per_page": 50, "page": 1, "sparkline": "false"}
     data = await cached_get("/coins/markets", params, ttl=3600)
     return [{"id": c["id"], "symbol": c["symbol"], "name": c["name"]} for c in data]
+
+
+def _headers() -> dict:
+    key = os.getenv("COINGECKO_API_KEY")
+    return {"x-cg-demo-api-key": key} if key else {}
