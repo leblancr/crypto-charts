@@ -19,6 +19,8 @@ ALWAYS call a tool before answering. Never use memory for prices or price change
 Coin ids are CoinGecko ids such as bitcoin, ethereum, solana.
 Report numbers exactly as the tools return them and name the time period.
 If a tool returns an error or no data, say so plainly.
+When the user names a coin, call coin_snapshot first, passing the name exactly as the user typed it. Do not correct spelling or substitute a different coin; if the tool finds nothing, say that no coin was found for that name. Never say a coin does or does not exist without a tool result saying so.
+If the question is not about cryptocurrency market data, say it is outside your scope.
 This is market data, not financial advice.
 """
 
