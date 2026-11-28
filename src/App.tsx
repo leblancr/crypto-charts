@@ -5,6 +5,7 @@ import Watchlist from './Watchlist'
 import CoinSidebar from './CoinSidebar'
 import type {TopCoin} from './CoinSidebar'
 import PriceChart from './PriceChart'
+import AssistantPanel from './AssistantPanel'
 import {API_BASE} from './lib/constants'
 
 type AuthMode = 'login' | 'register' | null
@@ -124,6 +125,8 @@ function App() {
             : demoSelected && <PriceChart symbol={demoSelected}/>}
         </div>
       </div>
+
+      <AssistantPanel />
     </main>
   )
 }
