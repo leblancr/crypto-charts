@@ -5,6 +5,7 @@ from backend.routers import watchlist, coins, auth
 from contextlib import asynccontextmanager
 from .database import engine
 from .models import Base
+from backend.routers import assistant as assistant_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -32,6 +33,7 @@ app.include_router(coins.router, prefix="/coins", tags=["coins"])
 
 # Auth endpoints under /auth/*
 app.include_router(auth.router, prefix="/auth", tags=["auth"])
+app.include_router(assistant_router.router, prefix="/assistant", tags=["Assistant"])
 
 # ✅ Serve compiled Svelte from dist/
 # app.mount("/", StaticFiles(directory="frontend/dist", html=True), name="frontend")
