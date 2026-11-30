@@ -1,0 +1,127 @@
+.assistant-panel {
+    margin: 0 24px 32px;
+    padding: 20px;
+    color: #e5e7eb;
+    background: #171f30;
+    border: 1px solid #46536a;
+    border-radius: 8px;
+}
+
+.assistant-panel h2 {
+    margin: 0 0 8px;
+    color: #4db6ac;
+    font-size: 19px;
+}
+
+.assistant-panel > p {
+    color: #b9c1ce;
+    line-height: 1.5;
+}
+
+.assistant-form {
+    display: flex;
+    gap: 10px;
+}
+
+.assistant-form input {
+    flex: 1;
+    min-width: 0;
+    padding: 11px;
+    color: #eee;
+    background: #202b3e;
+    border: 1px solid #64748b;
+    border-radius: 5px;
+}
+
+.assistant-form button {
+    padding: 10px 18px;
+    color: #101820;
+    background: #4db6ac;
+    border: 0;
+    border-radius: 5px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.assistant-form button:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+.assistant-response {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid #46536a;
+}
+
+.assistant-response h3 {
+    margin: 0 0 10px;
+    color: #4db6ac;
+}
+
+.assistant-answer {
+    color: #e5e7eb;
+    line-height: 1.5;
+}
+
+.assistant-answer p {
+    margin: 0 0 12px;
+}
+
+.assistant-answer ul,
+.assistant-answer ol {
+    margin: 8px 0 16px;
+    padding-left: 24px;
+}
+
+.assistant-answer li {
+    margin: 4px 0;
+}
+
+.assistant-answer li p {
+    margin: 0;
+}
+
+.assistant-answer h1,
+.assistant-answer h2,
+.assistant-answer h3,
+.assistant-answer h4 {
+    margin: 16px 0 8px;
+    color: #4db6ac;
+}
+
+.assistant-error {
+    color: #fca5a5;
+}
+
+.assistant-response details {
+    margin-top: 16px;
+    color: #b9c1ce;
+}
+
+.assistant-response summary {
+    cursor: pointer;
+}
+
+.assistant-tool {
+    margin-top: 12px;
+}
+
+.assistant-tool pre {
+    overflow-x: auto;
+    padding: 12px;
+    color: #cbd5e1;
+    background: #0d1420;
+    border-radius: 5px;
+    font-size: 12px;
+}
+
+@media (max-width: 700px) {
+    .assistant-panel {
+        margin: 0 16px 24px;
+    }
+
+    .assistant-form {
+        flex-direction: column;
+    }
+}
