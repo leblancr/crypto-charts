@@ -1,18 +1,23 @@
 import asyncio
 import json
-import os
 import re
 
 import httpx
 
+from backend.config import (
+    GROQ_API_KEY,
+    GROQ_MODEL,
+    LLM_PROVIDER,
+    OLLAMA_BASE_URL,
+    OLLAMA_MODEL,
+)
+
 from backend.assistant.tools import TOOL_SCHEMAS, run_tool
 
 MAX_STEPS = 5
-PROVIDER = os.getenv("LLM_PROVIDER", "ollama")
+PROVIDER = LLM_PROVIDER
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
-GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
-OLLAMA_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3:4b-instruct")
+OLLAMA_URL = OLLAMA_BASE_URL
 
 SYSTEM_PROMPT = """You answer questions about cryptocurrency market data using tools.
 ALWAYS call a tool before answering. Never use memory for prices or price changes.
@@ -52,7 +57,7 @@ async def _post_with_retry(client, url, attempts=4, **kwargs):
 
 async def _chat(client, messages):
     if PROVIDER == "groq":
-        api_key = os.getenv("GROQ_API_KEY")
+        api_key = GROQ_API_KEY
         if not api_key:
             raise RuntimeError("GROQ_API_KEY is not set")
 

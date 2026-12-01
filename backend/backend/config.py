@@ -1,29 +1,30 @@
-# FILE: backend/config.py
-import socket
 import os
-from dotenv import load_dotenv
 from pathlib import Path
+
+from dotenv import load_dotenv
 
 ENV_FILE = Path(__file__).resolve().parent / ".env"
 load_dotenv(ENV_FILE)
 
+# Database
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 if not DATABASE_URL:
-    raise SystemExit("❌ DATABASE_URL missing after loading .env")
+    raise RuntimeError("DATABASE_URL is missing after loading .env")
 
-# ✅ Add this:
+# Authentication
 JWT_SECRET = os.getenv("JWT_SECRET", "dev-secret-key")
 
-# print(f"🔍 Using DATABASE_URL: {DATABASE_URL}")
-print(f"🔑 Loaded JWT_SECRET: {JWT_SECRET[:4]}****")  # optional partial print for safety
+# AI provider
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "ollama").strip().lower()
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+OLLAMA_BASE_URL = os.getenv(
+    "OLLAMA_BASE_URL", "http://localhost:11434"
+).rstrip("/")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3:4b-instruct")
 
-try:
-    from sqlalchemy.engine.url import make_url
-    url = make_url(DATABASE_URL)
-    host, port = url.host or "127.0.0.1", url.port or 5432
-    with socket.create_connection((host, port), timeout=2):
-        print(f"✅ Database reachable at {host}:{port}")
-except OSError as e:
-    print(f"❌ Cannot reach database at {host}:{port} → {e}")
-    print("   Check if Postgres is running or if the SSH tunnel is active.")
-    raise SystemExit(1)
+if LLM_PROVIDER not in {"groq", "ollama"}:
+    raise ValueError(
+        f"Unsupported LLM_PROVIDER: {LLM_PROVIDER!r}. "
+        "Expected 'groq' or 'ollama'."
+    )
