@@ -144,4 +144,4 @@ jobs:
             "$VPS_USER@$VPS_HOST" \
             'sudo install -o root -g root -m 0755 /tmp/deploy-crypto-charts /usr/local/sbin/deploy-crypto-charts &&
              sudo /usr/local/sbin/deploy-crypto-charts &&
-             sudo rm -f /tmp/deploy-crypto-charts'
+             rm -f /tmp/deploy-crypto-charts'
