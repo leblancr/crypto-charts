@@ -67,6 +67,19 @@ runuser -u ilya -- bash -c '
 systemctl restart crypto-charts
 systemctl is-active --quiet crypto-charts
 
-curl -fsS http://127.0.0.1:9000/openapi.json >/dev/null
+echo "Waiting for Crypto Charts API..."
 
-echo "Crypto Charts deployment successful"
+for attempt in {1..30}; do
+    if curl -fsS http://127.0.0.1:9000/openapi.json >/dev/null; then
+        echo "Crypto Charts API is ready."
+        echo "Crypto Charts deployment successful"
+        exit 0
+    fi
+
+    sleep 2
+done
+
+echo "Crypto Charts failed its readiness check"
+systemctl status crypto-charts --no-pager -l
+journalctl -u crypto-charts -n 50 --no-pager
+exit 1
