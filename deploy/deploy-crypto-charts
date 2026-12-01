@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ARCHIVE=/tmp/crypto-charts-deploy.tar.gz
+STAGE=$(mktemp -d /tmp/crypto-charts.XXXXXX)
+trap 'rm -rf "$STAGE" "$ARCHIVE"' EXIT
+
+test -s "$ARCHIVE"
+command -v rsync >/dev/null
+tar -xzf "$ARCHIVE" -C "$STAGE"
+
+test -f "$STAGE/backend/pyproject.toml"
+test -f "$STAGE/backend/backend/main.py"
+test -f "$STAGE/backend/.venv/pyvenv.cfg"
+test -f "$STAGE/frontend/dist/index.html"
+
+PYTHON_RUNTIME=$(find "$STAGE/python-runtime" \
+    -name 'python3.13' -print -quit)
+
+test -n "$PYTHON_RUNTIME"
+test -x "$PYTHON_RUNTIME"
+
+install -d -o ilya -g ilya \
+    /opt/crypto-charts/backend \
+    /opt/crypto-charts/python-runtime
+
+install -d -o root -g root /var/www/crypto-charts
+
+# Install the Python runtime at the exact path used when
+# GitHub Actions created the virtual environment.
+rsync -a --delete --chown=ilya:ilya \
+    "$STAGE/python-runtime/" \
+    /opt/crypto-charts/python-runtime/
+
+# Transfer the backend, including its complete .venv.
+# Preserve the server's existing .env file.
+rsync -a --delete --chown=ilya:ilya \
+    --exclude='.env' \
+    "$STAGE/backend/" \
+    /opt/crypto-charts/backend/
+
+# Deploy the built frontend.
+rsync -a --delete \
+    "$STAGE/frontend/dist/" \
+    /var/www/crypto-charts/
+
+# Verify the bundled runtime and application environment.
+runuser -u ilya -- \
+    /opt/crypto-charts/backend/.venv/bin/python -c \
+    'import sys; assert sys.version_info >= (3, 13), sys.version; print(sys.version)'
+
+runuser -u ilya -- \
+    /opt/crypto-charts/backend/.venv/bin/uvicorn --version
+
+runuser -u ilya -- bash -c '
+    cd /opt/crypto-charts/backend
+    .venv/bin/python -c "import backend.main"
+'
+
+systemctl restart crypto-charts
+systemctl is-active --quiet crypto-charts
+
+curl -fsS http://127.0.0.1:9000/openapi.json >/dev/null
+
+echo "Crypto Charts deployment successful"

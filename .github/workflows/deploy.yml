@@ -44,12 +44,53 @@ jobs:
           npm ci
           npm run build
 
-      - name: Package deployment
+      - name: Build self-contained production environment
+        env:
+          DEPLOY_ROOT: /opt/crypto-charts
         run: |
+          set -euo pipefail
+
+          sudo install -d -o "$(id -un)" -g "$(id -gn)" \
+            "$DEPLOY_ROOT/backend" \
+            "$DEPLOY_ROOT/python-runtime" \
+            "$DEPLOY_ROOT/frontend/dist"
+
+          export UV_PYTHON_INSTALL_DIR="$DEPLOY_ROOT/python-runtime"
+
+          uv python install 3.13 --managed-python
+          PYTHON="$(uv python find 3.13 --managed-python)"
+
+          echo "Bundled Python: $PYTHON"
+          "$PYTHON" --version
+
+          rsync -a --delete \
+            --exclude='.venv/' \
+            --exclude='.env' \
+            --exclude='.git/' \
+            --exclude='__pycache__/' \
+            backend/ "$DEPLOY_ROOT/backend/"
+
+          export UV_PROJECT_ENVIRONMENT="$DEPLOY_ROOT/backend/.venv"
+
+          uv sync \
+            --project "$GITHUB_WORKSPACE/backend" \
+            --python "$PYTHON" \
+            --locked \
+            --no-dev \
+            --no-editable \
+            --link-mode copy
+
+          "$UV_PROJECT_ENVIRONMENT/bin/python" --version
+          "$UV_PROJECT_ENVIRONMENT/bin/uvicorn" --version
+
+          rsync -a --delete \
+            frontend/dist/ "$DEPLOY_ROOT/frontend/dist/"
+
+          test -f "$DEPLOY_ROOT/frontend/dist/index.html"
+
           tar czf crypto-charts.tar.gz \
-            --exclude='backend/.venv' \
-            --exclude='backend/.env' \
-            backend frontend/dist
+            -C "$DEPLOY_ROOT" \
+            backend python-runtime frontend/dist
 
       - uses: actions/upload-artifact@v4
         with:
@@ -61,6 +102,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           name: crypto-charts-deployment
@@ -74,8 +117,8 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
-          echo "=== GitHub Actions private-key fingerprint ==="
           ssh-keygen -y -f ~/.ssh/deploy_key | ssh-keygen -lf -
+
       - name: Transfer deployment
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -86,7 +129,12 @@ jobs:
             crypto-charts.tar.gz \
             "$VPS_USER@$VPS_HOST:/tmp/crypto-charts-deploy.tar.gz"
 
-      - name: Deploy and verify
+          scp -i ~/.ssh/deploy_key \
+            -o IdentitiesOnly=yes \
+            deploy/deploy-crypto-charts \
+            "$VPS_USER@$VPS_HOST:/tmp/deploy-crypto-charts"
+
+      - name: Install deployment script and deploy
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -94,4 +142,6 @@ jobs:
           ssh -i ~/.ssh/deploy_key \
             -o IdentitiesOnly=yes \
             "$VPS_USER@$VPS_HOST" \
-            'sudo /usr/local/sbin/deploy-crypto-charts'
+            'sudo install -o root -g root -m 0755 /tmp/deploy-crypto-charts /usr/local/sbin/deploy-crypto-charts &&
+             sudo /usr/local/sbin/deploy-crypto-charts &&
+             sudo rm -f /tmp/deploy-crypto-charts'
