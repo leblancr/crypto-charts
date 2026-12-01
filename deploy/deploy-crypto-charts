@@ -2,10 +2,12 @@
 set -Eeuo pipefail
 
 ARCHIVE=/tmp/crypto-charts-deploy.tar.gz
+ENV_FILE=/tmp/crypto-charts.env
 STAGE=$(mktemp -d /tmp/crypto-charts.XXXXXX)
 trap 'rm -rf "$STAGE" "$ARCHIVE" "$ENV_FILE"' EXIT
 
 test -s "$ARCHIVE"
+test -s "$ENV_FILE"
 command -v rsync >/dev/null
 tar -xzf "$ARCHIVE" -C "$STAGE"
 
