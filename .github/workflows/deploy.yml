@@ -123,7 +123,14 @@ jobs:
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
+          CRYPTO_CHARTS_ENV_FILE: ${{ secrets.CRYPTO_CHARTS_ENV_FILE }}
         run: |
+          set -euo pipefail
+          test -n "$CRYPTO_CHARTS_ENV_FILE"
+
+          umask 077
+          printf '%s' "$CRYPTO_CHARTS_ENV_FILE" > crypto-charts.env
+
           scp -i ~/.ssh/deploy_key \
             -o IdentitiesOnly=yes \
             crypto-charts.tar.gz \
@@ -133,6 +140,13 @@ jobs:
             -o IdentitiesOnly=yes \
             deploy/deploy-crypto-charts \
             "$VPS_USER@$VPS_HOST:/tmp/deploy-crypto-charts"
+
+          scp -i ~/.ssh/deploy_key \
+            -o IdentitiesOnly=yes \
+            crypto-charts.env \
+            "$VPS_USER@$VPS_HOST:/tmp/crypto-charts.env"
+
+          rm -f crypto-charts.env
 
       - name: Install deployment script and deploy
         env:

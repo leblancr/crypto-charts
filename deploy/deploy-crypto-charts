@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 ARCHIVE=/tmp/crypto-charts-deploy.tar.gz
 STAGE=$(mktemp -d /tmp/crypto-charts.XXXXXX)
-trap 'rm -rf "$STAGE" "$ARCHIVE"' EXIT
+trap 'rm -rf "$STAGE" "$ARCHIVE" "$ENV_FILE"' EXIT
 
 test -s "$ARCHIVE"
 command -v rsync >/dev/null
@@ -38,6 +38,11 @@ rsync -a --delete --chown=ilya:ilya \
     --exclude='.env' \
     "$STAGE/backend/" \
     /opt/crypto-charts/backend/
+
+# Install the production environment at the path config.py loads.
+install -d -o ilya -g ilya /opt/crypto-charts/backend/backend
+install -o ilya -g ilya -m 0600 \
+    "$ENV_FILE" /opt/crypto-charts/backend/backend/.env
 
 # Deploy the built frontend.
 rsync -a --delete \
