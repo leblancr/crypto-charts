@@ -148,6 +148,10 @@ jobs:
           VPS_USER: ${{ secrets.VPS_USER }}
         run: |
           set -Eeuo pipefail
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \\
-            "$VPS_USER@$VPS_HOST" \\
+          test -n "$VPS_HOST"
+          test -n "$VPS_USER"
+          printf 'VPS_HOST length: %s\n' "${#VPS_HOST}"
+          printf 'VPS_USER length: %s\n' "${#VPS_USER}"
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \
+            "${VPS_USER}@${VPS_HOST}" \
             'sudo /usr/local/bin/crypto-charts-deploy'
