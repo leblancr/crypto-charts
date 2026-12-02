@@ -2,7 +2,7 @@ name: Deploy Crypto Charts
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -56,11 +56,9 @@ jobs:
             "$DEPLOY_ROOT/frontend/dist"
 
           export UV_PYTHON_INSTALL_DIR="$DEPLOY_ROOT/python-runtime"
-
           uv python install 3.13 --managed-python
           PYTHON="$(uv python find 3.13 --managed-python)"
 
-          echo "Bundled Python: $PYTHON"
           "$PYTHON" --version
 
           rsync -a --delete \
@@ -83,9 +81,7 @@ jobs:
           "$UV_PROJECT_ENVIRONMENT/bin/python" --version
           "$UV_PROJECT_ENVIRONMENT/bin/uvicorn" --version
 
-          rsync -a --delete \
-            frontend/dist/ "$DEPLOY_ROOT/frontend/dist/"
-
+          rsync -a --delete frontend/dist/ "$DEPLOY_ROOT/frontend/dist/"
           test -f "$DEPLOY_ROOT/frontend/dist/index.html"
 
           tar czf crypto-charts.tar.gz \
@@ -113,49 +109,118 @@ jobs:
           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
         run: |
-          mkdir -p ~/.ssh
+          set -euo pipefail
+          test -n "$SSH_KEY"
+          test -n "$VPS_HOST"
+
+          install -d -m 700 ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
+          ssh-keygen -y -f ~/.ssh/deploy_key >/dev/null
           ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
-          ssh-keygen -y -f ~/.ssh/deploy_key | ssh-keygen -lf -
 
-      - name: Transfer deployment
+      - name: Transfer release
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           CRYPTO_CHARTS_ENV_FILE: ${{ secrets.CRYPTO_CHARTS_ENV_FILE }}
         run: |
           set -euo pipefail
+          test -n "$VPS_USER"
           test -n "$CRYPTO_CHARTS_ENV_FILE"
 
           umask 077
           printf '%s' "$CRYPTO_CHARTS_ENV_FILE" > crypto-charts.env
 
-          scp -i ~/.ssh/deploy_key \
-            -o IdentitiesOnly=yes \
+          scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \
             crypto-charts.tar.gz \
             "$VPS_USER@$VPS_HOST:/tmp/crypto-charts-deploy.tar.gz"
 
-          scp -i ~/.ssh/deploy_key \
-            -o IdentitiesOnly=yes \
-            deploy/deploy-crypto-charts \
-            "$VPS_USER@$VPS_HOST:/tmp/deploy-crypto-charts"
-
-          scp -i ~/.ssh/deploy_key \
-            -o IdentitiesOnly=yes \
+          scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \
             crypto-charts.env \
             "$VPS_USER@$VPS_HOST:/tmp/crypto-charts.env"
 
           rm -f crypto-charts.env
 
-      - name: Install deployment script and deploy
+      - name: Install release and restart Crypto Charts
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
         run: |
-          ssh -i ~/.ssh/deploy_key \
-            -o IdentitiesOnly=yes \
-            "$VPS_USER@$VPS_HOST" \
-            'sudo install -o root -g root -m 0755 /tmp/deploy-crypto-charts /usr/local/sbin/deploy-crypto-charts &&
-             sudo /usr/local/sbin/deploy-crypto-charts &&
-             rm -f /tmp/deploy-crypto-charts'
+          set -euo pipefail
+
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \
+            "$VPS_USER@$VPS_HOST" 'sudo bash -s' <<'REMOTE'
+          set -Eeuo pipefail
+
+          ARCHIVE=/tmp/crypto-charts-deploy.tar.gz
+          ENV_FILE=/tmp/crypto-charts.env
+          STAGE=$(mktemp -d /tmp/crypto-charts.XXXXXX)
+          trap 'rm -rf "$STAGE" "$ARCHIVE" "$ENV_FILE"' EXIT
+
+          test -s "$ARCHIVE"
+          test -s "$ENV_FILE"
+          command -v rsync >/dev/null
+          tar -xzf "$ARCHIVE" -C "$STAGE"
+
+          test -f "$STAGE/backend/pyproject.toml"
+          test -f "$STAGE/backend/backend/main.py"
+          test -f "$STAGE/backend/.venv/pyvenv.cfg"
+          test -f "$STAGE/frontend/dist/index.html"
+
+          PYTHON_RUNTIME=$(find "$STAGE/python-runtime" \
+            -name 'python3.13' -print -quit)
+          test -n "$PYTHON_RUNTIME"
+          test -x "$PYTHON_RUNTIME"
+
+          install -d -o ilya -g ilya \
+            /opt/crypto-charts/backend \
+            /opt/crypto-charts/python-runtime
+          install -d -o root -g root /var/www/crypto-charts
+
+          rsync -a --delete --chown=ilya:ilya \
+            "$STAGE/python-runtime/" \
+            /opt/crypto-charts/python-runtime/
+
+          rsync -a --delete --chown=ilya:ilya \
+            --exclude='.env' \
+            "$STAGE/backend/" \
+            /opt/crypto-charts/backend/
+
+          install -d -o ilya -g ilya /opt/crypto-charts/backend/backend
+          install -o ilya -g ilya -m 0600 \
+            "$ENV_FILE" /opt/crypto-charts/backend/backend/.env
+
+          rsync -a --delete \
+            "$STAGE/frontend/dist/" \
+            /var/www/crypto-charts/
+
+          runuser -u ilya -- \
+            /opt/crypto-charts/backend/.venv/bin/python -c \
+            'import sys; assert sys.version_info >= (3, 13), sys.version; print(sys.version)'
+
+          runuser -u ilya -- \
+            /opt/crypto-charts/backend/.venv/bin/uvicorn --version
+
+          runuser -u ilya -- bash -c '
+            cd /opt/crypto-charts/backend
+            .venv/bin/python -c "import backend.main"
+          '
+
+          systemctl restart crypto-charts
+          systemctl is-active --quiet crypto-charts
+
+          echo "Waiting for Crypto Charts API..."
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:9000/openapi.json >/dev/null; then
+              echo "Crypto Charts deployment successful"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "Crypto Charts failed its readiness check"
+          systemctl status crypto-charts --no-pager -l
+          journalctl -u crypto-charts -n 50 --no-pager
+          exit 1
+          REMOTE
