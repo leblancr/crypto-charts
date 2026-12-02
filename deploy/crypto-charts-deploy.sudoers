@@ -1,0 +1,1 @@
+ilya ALL=(root) NOPASSWD: /usr/local/bin/crypto-charts-deploy

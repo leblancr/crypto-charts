@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+SOURCE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/crypto-charts-deploy"
+SUDOERS_SOURCE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/crypto-charts-deploy.sudoers"
+
+test -f "$SOURCE"
+test -f "$SUDOERS_SOURCE"
+test "$(id -u)" -eq 0
+
+install -o root -g root -m 0755 \
+  "$SOURCE" /usr/local/bin/crypto-charts-deploy
+
+install -o root -g root -m 0440 \
+  "$SUDOERS_SOURCE" /etc/sudoers.d/crypto-charts-deploy
+
+visudo -cf /etc/sudoers.d/crypto-charts-deploy
