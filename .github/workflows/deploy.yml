@@ -114,9 +114,9 @@ jobs:
           test -n "$VPS_HOST"
 
           install -d -m 700 ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          ssh-keygen -y -f ~/.ssh/deploy_key >/dev/null
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/digitalocean
+          chmod 600 ~/.ssh/digitalocean
+          ssh-keygen -y -f ~/.ssh/digitalocean >/dev/null
           ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
       - name: Transfer release
@@ -125,7 +125,7 @@ jobs:
           VPS_USER: ${{ secrets.VPS_USER }}
         run: |
           set -Eeuo pipefail
-          scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \
+          scp -i ~/.ssh/digitalocean -o IdentitiesOnly=yes \
             crypto-charts.tar.gz \
             "$VPS_USER@$VPS_HOST:/tmp/crypto-charts-deploy.tar.gz"
 
@@ -135,11 +135,11 @@ jobs:
           VPS_USER: ${{ secrets.VPS_USER }}
         run: |
           set -Eeuo pipefail
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \
+          ssh -i ~/.ssh/digitalocean -o IdentitiesOnly=yes \
             -o BatchMode=yes \
             -o ConnectTimeout=15 \
             "${VPS_USER}@${VPS_HOST}" \
-            'printf "SSH_OK\n"; sudo -n -l; test -x /usr/local/bin/crypto-charts-deploy; echo DEPLOY_SCRIPT_OK'
+            'printf "SSH_OK\n"; sudo -n -l; test -x /usr/local/sbin/deploy-crypto-charts; echo DEPLOY_SCRIPT_OK'
 
       - name: Install release and restart Crypto Charts
         env:
@@ -147,9 +147,9 @@ jobs:
           VPS_USER: ${{ secrets.VPS_USER }}
         run: |
           set -Eeuo pipefail
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \
+          ssh -i ~/.ssh/digitalocean -o IdentitiesOnly=yes \
             -o BatchMode=yes \
             -o ConnectTimeout=15 \
             "${VPS_USER}@${VPS_HOST}" \
-            'sudo -n /usr/local/bin/crypto-charts-deploy' \
+            'sudo -n /usr/local/sbin/deploy-crypto-charts' \
             2>&1
