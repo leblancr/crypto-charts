@@ -139,7 +139,7 @@ jobs:
             -o BatchMode=yes \
             -o ConnectTimeout=15 \
             "${VPS_USER}@${VPS_HOST}" \
-            'printf "SSH_OK\n"; sudo -n -l; test -x /usr/local/sbin/deploy-crypto-charts; echo DEPLOY_SCRIPT_OK'
+            'printf "SSH_OK\n"; sudo -n -l; test -x /usr/local/bin/crypto-charts-deploy; echo DEPLOY_SCRIPT_OK'
 
       - name: Install release and restart Crypto Charts
         env:
@@ -151,5 +151,5 @@ jobs:
             -o BatchMode=yes \
             -o ConnectTimeout=15 \
             "${VPS_USER}@${VPS_HOST}" \
-            'sudo -n /usr/local/sbin/deploy-crypto-charts' \
+            'sudo -n /usr/local/bin/crypto-charts-deploy' \
             2>&1
