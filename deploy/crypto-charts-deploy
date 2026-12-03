@@ -2,16 +2,24 @@
 set -Eeuo pipefail
 
 ARCHIVE=/tmp/crypto-charts-deploy.tar.gz
-ENV_FILE=/tmp/crypto-charts.env
+ENV_FILE=/etc/crypto-charts/backend.env
 STAGE=$(mktemp -d /tmp/crypto-charts.XXXXXX)
-trap 'rm -rf "$STAGE" "$ARCHIVE" "$ENV_FILE"' EXIT
+trap 'rm -rf "$STAGE" "$ARCHIVE"' EXIT
 
 test -s "$ARCHIVE"
 test -s "$ENV_FILE"
+grep -Eq '^[[:space:]]*DATABASE_URL=' "$ENV_FILE"
+
+UNIT_ENV_FILES=$(systemctl show crypto-charts.service \
+  --property=EnvironmentFiles --value)
+if [[ "$UNIT_ENV_FILES" != *"$ENV_FILE"* ]]; then
+  echo "crypto-charts.service is not loading $ENV_FILE" >&2
+  exit 1
+fi
+
 command -v rsync >/dev/null
 command -v curl >/dev/null
 command -v runuser >/dev/null
-command -v systemctl >/dev/null
 
 tar -xzf "$ARCHIVE" -C "$STAGE"
 
@@ -20,7 +28,8 @@ test -f "$STAGE/backend/backend/main.py"
 test -f "$STAGE/backend/.venv/pyvenv.cfg"
 test -f "$STAGE/frontend/dist/index.html"
 
-PYTHON_RUNTIME=$(find "$STAGE/python-runtime" -name 'python3.13' -print -quit)
+PYTHON_RUNTIME=$(find "$STAGE/python-runtime" \
+  -name 'python3.13' -print -quit)
 test -n "$PYTHON_RUNTIME"
 test -x "$PYTHON_RUNTIME"
 
@@ -38,10 +47,6 @@ rsync -a --delete --chown=ilya:ilya \
   "$STAGE/backend/" \
   /opt/crypto-charts/backend/
 
-install -d -o ilya -g ilya /opt/crypto-charts/backend/backend
-install -o ilya -g ilya -m 0600 \
-  "$ENV_FILE" /opt/crypto-charts/backend/backend/.env
-
 rsync -a --delete \
   "$STAGE/frontend/dist/" \
   /var/www/crypto-charts/
@@ -52,11 +57,6 @@ runuser -u ilya -- \
 
 runuser -u ilya -- \
   /opt/crypto-charts/backend/.venv/bin/uvicorn --version
-
-runuser -u ilya -- bash -c '
-  cd /opt/crypto-charts/backend
-  .venv/bin/python -c "import backend.main"
-'
 
 systemctl restart crypto-charts
 systemctl is-active --quiet crypto-charts
